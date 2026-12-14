@@ -71,6 +71,12 @@ def find_maps(query: str, location: str, limit: int = 20) -> list[dict]:
     return leads[:limit]
 
 
+FREE_EMAIL_DOMAINS = {
+    "gmail.com", "googlemail.com", "yahoo.com", "yahoo.co.in", "hotmail.com", "outlook.com",
+    "live.com", "msn.com", "icloud.com", "me.com", "aol.com", "rediffmail.com", "protonmail.com",
+    "proton.me", "zoho.com", "gmx.com",
+}
+
 HEADER_ALIASES = {
     "contact_name": ["contact name", "full name", "recipient name", "prospect name", "name"],
     "first_name": ["first name"],
@@ -122,8 +128,11 @@ def import_linkedin_csv(path: str | Path) -> list[dict]:
             website = get("website")
             if not (company or contact or email):
                 continue
-            if not website and email and "@" in email and "linkedin.com" not in email:
-                website = "https://" + email.split("@")[-1]
+            if not website and email and "@" in email:
+                domain = email.split("@")[-1].lower()
+                # A personal mailbox (gmail.com etc.) says nothing about the company's site.
+                if domain not in FREE_EMAIL_DOMAINS:
+                    website = "https://" + domain
             leads.append(
                 {
                     "source": "linkedin",

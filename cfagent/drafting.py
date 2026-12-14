@@ -36,7 +36,7 @@ def template_draft(lead: dict[str, Any], profile: dict[str, Any]) -> tuple[str, 
     headline = (lead.get("headline") or "").strip()
     if headline:
         context = f" I noticed your profile mentions {headline.lower()}." if len(headline) < 90 else ""
-    if lead.get("source") == "maps" and lead.get("rating"):
+    if lead.get("source") in ("maps", "demo") and lead.get("rating"):
         context = f" I saw your {lead['rating']}★ rating on Google Maps and thought I'd reach out."
 
     subject = random.choice(
@@ -104,9 +104,9 @@ def draft_all(db: DB, cfg) -> tuple[int, int]:
     profile = cfg["profile"]
     llm_cfg = cfg["llm"]
     created = skipped = 0
+    drafted = {e["lead_id"] for e in db.emails()}
     for lead in db.leads("status NOT IN ('sent','opted_out')"):
-        existing = db.emails()
-        if any(e["lead_id"] == lead["id"] for e in existing):
+        if lead["id"] in drafted:
             continue
         if not is_sendable(lead):
             skipped += 1

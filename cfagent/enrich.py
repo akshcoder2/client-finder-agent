@@ -15,20 +15,18 @@ GENERIC_LOCALPARTS = {"info", "hello", "contact", "enquiry", "inquiry", "sales",
 
 
 def _clean_emails(raw: str, domain: str | None) -> list[str]:
-    found = []
+    found: list[str] = []
     for match in EMAIL_RE.findall(raw or ""):
         email = match.lower().strip(".,;:")
         if any(junk in email for junk in JUNK_WORDS):
             continue
         if email.endswith((".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp")):
             continue
-        if domain and not email.endswith("@" + domain):
-            # Keep it, but rank domain-matching addresses first below.
-            pass
         if email not in found:
             found.append(email)
+    # Addresses on the company's own domain come first; others are kept but ranked lower.
     if domain:
-        found.sort(key=lambda e: (not e.endswith("@" + domain), e in ("",)))
+        found.sort(key=lambda e: not e.endswith("@" + domain))
     return found
 
 
