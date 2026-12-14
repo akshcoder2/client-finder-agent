@@ -5,6 +5,12 @@ token.json
 data/
 output/
 logs/
+# Prospect exports contain personal data: keep them out of Git.
+input/*.csv
+!input/*.example.csv
+*.db
 *.pyc
 __pycache__/
 .pytest_cache/
+*.egg-info/
+.venv/

@@ -44,6 +44,12 @@ def init(cfg: Config) -> None:
 def demo(cfg: Config) -> None:
     """Seed offline sample leads, draft emails and export a preview (no network, no sending)."""
     db = _open(cfg)
+    if not (cfg.root / "config.yaml").exists():
+        # No personal config yet: show a realistic sample sender instead of "Your Name".
+        import yaml
+
+        with (ROOT / "config.example.yaml").open(encoding="utf-8") as fh:
+            cfg.data["profile"] = yaml.safe_load(fh)["profile"]
     for lead in sources.demo_leads():
         db.upsert_lead(lead)
     made, skipped = drafting.draft_all(db, cfg)

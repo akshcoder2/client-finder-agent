@@ -168,3 +168,39 @@ def test_demo_cli_never_sends(tmp_path):
     assert result.exit_code == 0, result.output
     assert "Nothing was sent" in result.output
     assert runner.invoke(cli, ["--config", cfg_path, "stats"]).output.count("leads:") >= 1
+
+
+def test_linkedin_personal_email_does_not_invent_company_website(tmp_path):
+    p = tmp_path / "linkedin.csv"
+    p.write_text("First Name,Last Name,Company,Email Address\n"
+                 "A,B,Acme,a@gmail.com\nC,D,Bright,c@bright.co\n", encoding="utf-8")
+    leads = {l["company"]: l for l in sources.import_linkedin_csv(p)}
+    assert leads["Acme"]["website"] is None
+    assert leads["Bright"]["website"] == "https://bright.co"
+
+
+def test_draft_all_does_not_redraft_and_skips_unsendable(tmp_path):
+    cfg = make_config(tmp_path)
+    db = DB(cfg.path_for("db"))
+    db.upsert_lead(demo_lead("a@acme.in", external_id="x1"))
+    db.upsert_lead(demo_lead(None, external_id="x2", email_confidence=None, company="NoMail"))
+    assert drafting.draft_all(db, cfg) == (1, 1)
+    assert drafting.draft_all(db, cfg) == (0, 1)
+
+
+def test_clean_emails_prefers_company_domain_and_drops_junk():
+    raw = "x@cdn.other.net logo@2x.png noreply@acme.in boss@acme.in boss@acme.in"
+    assert enrich._clean_emails(raw, "acme.in") == ["boss@acme.in", "x@cdn.other.net"]
+
+
+def test_gitignore_keeps_prospect_csvs_out_of_git():
+    import subprocess
+    root = Path(__file__).resolve().parent.parent
+    ignored = subprocess.run(["git", "check-ignore", "input/linkedin.csv"], cwd=root,
+                             capture_output=True, text=True)
+    if ignored.returncode == 2:  # not a git checkout here
+        pytest.skip("not a git repository")
+    assert ignored.returncode == 0
+    kept = subprocess.run(["git", "check-ignore", "input/linkedin.example.csv"], cwd=root,
+                          capture_output=True, text=True)
+    assert kept.returncode == 1
